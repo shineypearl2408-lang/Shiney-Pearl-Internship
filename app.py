@@ -3,7 +3,6 @@ import streamlit as st
 # PAGE SETTINGS
 st.set_page_config(
     page_title="Personal Python Chatbot",
-    page_icon="🐍",
     layout="centered"
 )
 
@@ -118,7 +117,7 @@ def get_answer(question):
     return None
 
 # PAGE TITLE
-st.title("🐍 Personal Python Chatbot")
+st.title("Personal Python Chatbot")
 
 st.write(
     "Hello! Welcome to your Python Question-Answering Chatbot. "
