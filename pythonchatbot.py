@@ -1,12 +1,4 @@
-import streamlit as st
-
-# PAGE SETTINGS
-st.set_page_config(
-    page_title="Personal Python Chatbot",
-    layout="centered"
-)
-
-# PYTHON KNOWLEDGE BASE
+#PYTHON KNOWLEDGE BASE
 knowledge_base = {
     "python": {
         "answer": "Python is a high-level, interpreted programming language known for its simple syntax.",
@@ -90,7 +82,7 @@ knowledge_base = {
     }
 }
 
-# AVAILABLE TOPICS
+#AVAILABLE TOPICS
 topics = [
     "Python Basics",
     "Data Structures",
@@ -99,94 +91,58 @@ topics = [
     "Object-Oriented Programming",
     "Other Python Concepts"
 ]
-
-# FUNCTION TO FIND ANSWERS
+#FUNCTION TO FIND ANSWERS
 def get_answer(question):
-
     question = question.lower().strip()
     words = question.split()
-
     for word in words:
         if word in knowledge_base:
             return knowledge_base[word]
-
     for key, value in knowledge_base.items():
         if key in question:
             return value
-
     return None
+#DISPLAY AVAILABLE TOPICS
+def show_topics():
+    print("\n========== AVAILABLE PYTHON TOPICS ==========")
+    for topic in topics:
+        print(topic)
+    print("\nEnter a keyword to get an answer.")
+    print("Type 'exit' to stop the chatbot.")
 
-# PAGE TITLE
-st.title("Personal Python Chatbot")
-
-st.write(
-    "Hello! Welcome to your Python Question-Answering Chatbot. "
-    "I am here to help you learn Python."
-)
-
-# AVAILABLE TOPICS
-st.subheader("📚 Available Python Topics")
-
-for topic in topics:
-    st.write("•", topic)
-
-st.divider()
-
-# INITIALIZE CHAT HISTORY
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-# DISPLAY PREVIOUS MESSAGES
-for message in st.session_state.messages:
-
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-# CHAT INPUT
-question = st.chat_input("Ask a Python question...")
-
-if question:
-
-    # DISPLAY USER QUESTION
-    st.session_state.messages.append({
-        "role": "user",
-        "content": question
-    })
-
-    # GENERATE ANSWER
-    if question.lower().strip() in ["hi", "hello", "hey"]:
-
-        answer = "Hello! What would you like to learn about Python?"
-
-    elif question.lower().strip() == "help":
-
-        answer = "You can ask me about Python, variables, data types, lists, tuples, dictionaries, loops, functions, classes, inheritance and more."
-
-    else:
-
-        result = get_answer(question)
-
-        if result:
-            answer = (
-                result["answer"]
-                + "\n\n**Python Example:**\n"
-                + "```python\n"
-                + result["example"]
-                + "\n```"
-            )
+def start_chatbot():
+    question_count = 0
+    print("=" * 50)
+    print("       PERSONAL PYTHON CHATBOT")
+    print("=" * 50)
+    print("\nHello! Welcome to your Python Question-Answering Chatbot.")
+    print("I am here to help you learn Python.")
+    show_topics()
+    while True:
+        question = input("\nYou: ").strip().lower()
+        if question == "exit":
+            print("\nChatbot: Thank you for using the Python Chatbot!")
+            print("Total questions asked:", question_count)
+            print("Have a great day. Goodbye!")
+            break
+        # Greeting
+        elif question in ["hi", "hello", "hey"]:
+            print("\nChatbot: Hello! What would you like to learn about Python?")
+       # Empty input
+        elif question == "":
+            print("\nChatbot: Please enter a keyword.")
+        # Help option
+        elif question == "help":
+            show_topics()
         else:
-            answer = "Sorry, I don't know that answer yet. Please try another Python keyword."
+            question_count += 1
+            result = get_answer(question)
+            if result:
+                print("\nChatbot:", result["answer"])
+                print("\nPython Example:")
+                print(result["example"])
+            else:
+                print("\nChatbot: Sorry, I don't know that answer yet.")
+                print("Please try another Python keyword.")
 
-    # SAVE CHATBOT RESPONSE
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": answer
-    })
-
-    # REFRESH PAGE
-    st.rerun()
-
-# CLEAR CHAT BUTTON
-if st.button("Clear Chat"):
-    st.session_state.messages = []
-    st.rerun()
+start_chatbot()
