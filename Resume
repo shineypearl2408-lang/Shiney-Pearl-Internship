@@ -1,0 +1,134 @@
+!pip install -q pymupdf python-docx scikit-learn pandas matplotlib
+import os
+import re
+import fitz
+import pandas as pd
+import matplotlib.pyplot as plt
+from docx import Document
+from google.colab import files
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+os.makedirs("resumes", exist_ok=True)
+import shutil
+shutil.rmtree("resumes", ignore_errors=True)
+os.makedirs("resumes")
+#Upload resumes
+print("--- Step 1: Upload Resumes ---")
+print("Upload your PDF, DOCX or TXT resumes")
+uploaded = files.upload()
+for name, content in uploaded.items():
+    file_path = os.path.join("resumes", name)
+    with open(file_path, "wb") as f:
+        f.write(content)
+print("Resumes uploaded successfully!\n")
+
+
+#Text Extraction Helper
+def extract_text(path):
+    text = ""
+    lower_path = path.lower()
+    if lower_path.endswith(".pdf"):
+        with fitz.open(path) as pdf:
+            for page in pdf:
+                text += page.get_text() + " "
+    elif lower_path.endswith(".docx"):
+        doc = Document(path)
+        for para in doc.paragraphs:
+            text += para.text + " "
+    elif lower_path.endswith(".txt"):
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            text = f.read()
+    return text
+
+# Extract and store text from resumes
+resume_names = []
+resume_texts = []
+for name in sorted(os.listdir("resumes")):
+    path = os.path.join("resumes", name)
+    if name.lower().endswith((".pdf", ".docx", ".txt")):
+        text = extract_text(path)
+        if text.strip():
+            resume_names.append(name)
+            resume_texts.append(text)
+            print("Extracted:", name)
+print(f"\nTotal resumes extracted: {len(resume_texts)}")
+if len(resume_texts) == 0:
+    raise ValueError("No valid resumes found. Please upload PDF, DOCX or TXT files.")
+
+#Job Description Input
+print("\n--- Step 2: Job Description ---")
+job_description = input("Paste the job description here: ")
+if len(job_description.strip()) < 20:
+    raise ValueError("Please enter a complete job description.")
+
+#Skill Extraction
+skills_list = [
+    "python", "java", "c++", "sql", "excel", "power bi", "tableau",
+    "machine learning", "deep learning", "natural language processing",
+    "data analysis", "statistics", "pandas", "numpy", "scikit-learn",
+    "tensorflow", "pytorch", "html", "css", "javascript", "react",
+    "flask", "django", "streamlit", "git", "linux", "aws", "azure",
+    "mongodb", "data structures", "communication", "problem solving"
+]
+def find_skills(text):
+    text = text.lower()
+    found = []
+    for skill in skills_list:
+        pattern = r"(?<![a-z0-9+#.])" + re.escape(skill) + r"(?![a-z0-9+#.])"
+        if re.search(pattern, text):
+            found.append(skill)
+    return found
+
+job_skills = find_skills(job_description)
+if not job_skills:
+    typed_skills = input("No listed skills detected. Enter required skills separated by commas: ")
+    job_skills = [s.strip().lower() for s in typed_skills.split(",") if s.strip()]
+print("Skills required:", job_skills if job_skills else "No skills detected")
+
+#TF-IDF & Skill Match Analysis
+print("\n--- Step 3: Analysis & Evaluation ---")
+all_text = [job_description] + resume_texts
+vectorizer = TfidfVectorizer(stop_words="english")
+tfidf_matrix = vectorizer.fit_transform(all_text)
+similarity_scores = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:])[0]
+results = []
+for i in range(len(resume_texts)):
+    resume_skills = find_skills(resume_texts[i])
+    matched = [skill for skill in job_skills if skill in resume_skills]
+    missing = [skill for skill in job_skills if skill not in resume_skills]
+
+    if job_skills:
+        skill_score = len(matched) / len(job_skills) * 100
+        final_score = (similarity_scores[i] * 65) + (skill_score * 0.35)
+    else:
+        skill_score = None
+        final_score = similarity_scores[i] * 100
+
+    results.append({
+        "Candidate": resume_names[i],
+        "Text Similarity (%)": round(similarity_scores[i] * 100, 2),
+        "Skill Coverage (%)": round(skill_score, 2) if skill_score is not None else "Not assessed",
+        "Match Indicator (%)": round(final_score, 2),
+        "Matched Skills": ", ".join(matched) if matched else "None detected",
+        "Missing Skills": ", ".join(missing) if missing else ("None" if job_skills else "Not assessed")
+    })
+results_df = pd.DataFrame(results)
+results_df = results_df.sort_values(by="Match Indicator (%)", ascending=False).reset_index(drop=True)
+results_df.insert(0, "Review Rank", range(1, len(results_df) + 1))
+print("\nResume comparison completed!")
+display(results_df)
+
+#Visualization
+plt.figure(figsize=(10, 5))
+plt.bar(results_df["Candidate"], results_df["Match Indicator (%)"])
+plt.xlabel("Resume")
+plt.ylabel("Match Indicator (%)")
+plt.title("Resume Matching Results (for human review)")
+plt.xticks(rotation=45, ha="right")
+plt.ylim(0, 100)
+plt.tight_layout()
+plt.show()
+
+#Export Results
+results_df.to_csv("resume_screening_results.csv", index=False)
+files.download("resume_screening_results.csv")
